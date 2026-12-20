@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>旅トーク · 일본 여행 통역기</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#192538;--line:#2b3b52;--muted:#a8b6c9;--blue:#3478f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7fb;font:16px system-ui,-apple-system,"Noto Sans KR",sans-serif}
+main{max-width:620px;margin:auto;padding:22px 16px 42px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+h1{font-size:23px;margin:0}.sub,.muted{color:var(--muted);font-size:13px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:13px 0}
+.row{display:flex;gap:9px}.row>*{flex:1}.btn{border:1px solid var(--line);background:#223149;color:white;border-radius:12px;padding:12px;font:inherit;cursor:pointer}
+.btn.selected{background:#183c79;border-color:#5590ff}.mic{width:100%;padding:22px 12px;background:var(--blue);border:0;border-radius:16px;color:white;font-weight:700;font-size:18px;margin-top:12px}.mic.active{background:#b83d4c}
+.result{background:#111c2b;border-radius:12px;padding:13px;margin-top:10px;overflow-wrap:anywhere;min-height:58px}.result small{display:block;color:var(--muted);margin-bottom:7px}
+.big{font-size:19px;font-weight:650}.status{text-align:center;color:var(--muted);font-size:13px;margin-top:10px;min-height:20px}
+select{width:100%;padding:10px;background:#111c2b;color:white;border:1px solid var(--line);border-radius:10px}
+.phrase{display:block;width:100%;text-align:left;margin:7px 0}.notice{font-size:12px;line-height:1.55;color:var(--muted)}
+button:disabled{opacity:.5;cursor:not-allowed}
+</style>
+</head>
+<body><main>
+<header class="top"><div><h1>🇯🇵 旅トーク</h1><div class="sub">TABi TALK · 한국어 ↔ 일본어</div></div><span class="sub">웹앱 2.0</span></header>
+<section class="card">
+ <b>통역 방향</b>
+ <div class="row" style="margin-top:12px">
+  <button class="btn selected" id="koBtn">🇰🇷 한국어 → 일본어</button>
+  <button class="btn" id="jaBtn">🇯🇵 일본어 → 한국어</button>
+ </div>
+ <div class="row muted" style="justify-content:space-between;margin-top:13px"><span id="fromLabel">한국어로 말해 주세요</span><span id="toLabel">일본어로 번역</span></div>
+ <button class="mic" id="micBtn">🎙️ 눌러서 말하기</button>
+ <div class="status" id="status" role="status">시작하려면 마이크 버튼을 누르세요.</div>
+</section>
+<section class="card">
+ <div style="display:flex;justify-content:space-between;align-items:center"><b>통역 결과</b><button class="btn" style="padding:7px 10px;font-size:13px" id="clearBtn">기록 지우기</button></div>
+ <div class="result"><small id="originalLabel">한국어 원문</small><div id="original">아직 대화가 없습니다.</div></div>
+ <div class="result"><small id="translatedLabel">일본어 번역</small><div class="big" id="translated">번역 결과가 여기에 표시됩니다.</div></div>
+ <div class="row" style="margin-top:10px"><button class="btn" id="speakBtn">🔊 번역 음성 듣기</button><button class="btn" id="copyBtn">📋 번역 복사</button></div>
+</section>
+<section class="card">
+ <b>음성 설정</b>
+ <label class="muted" for="speed" style="display:block;margin:12px 0 6px">재생 속도</label>
+ <select id="speed"><option value=".85">천천히</option><option value="1" selected>보통</option><option value="1.15">빠르게</option></select>
+ <label style="display:flex;gap:9px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="auto" checked> 번역 후 자동으로 음성 재생</label>
+</section>
+<section class="card"><b>🧳 여행 필수 표현</b><div id="phrases" style="margin-top:8px"></div></section>
+<p class="notice">마이크 음성 인식은 Chrome의 지원 기능을 사용합니다. 번역에는 인터넷 연결이 필요합니다. 현재 번역 연결은 시험용 공개 엔드포인트를 사용하므로 가끔 실패하거나 이용 조건이 바뀔 수 있습니다. 실제 여행에서 중요한 안내나 결제 내용은 상대방에게 다시 확인하세요. 주변 사람의 대화를 동의 없이 녹음하지 마세요.</p>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let direction='ko',recognition=null,listening=false,lastTranslation='',lastOriginal='',busy=false;
+const phrases=[['이것은 얼마인가요?','これはいくらですか？'],['화장실은 어디에 있나요?','トイレはどこにありますか？'],['이것을 주세요.','これをください。'],['카드로 결제할 수 있나요?','カードで支払えますか？'],['추천 메뉴가 있나요?','おすすめのメニューはありますか？'],['예약했습니다.','予約しています。'],['도와주세요.','助けてください。'],['감사합니다.','ありがとうございます。']];
+function status(t){$('status').textContent=t}
+function setDirection(d){if(listening)stop();direction=d;$('koBtn').classList.toggle('selected',d==='ko');$('jaBtn').classList.toggle('selected',d==='ja');$('fromLabel').textContent=d==='ko'?'한국어로 말해 주세요':'일본어로 말해 주세요';$('toLabel').textContent=d==='ko'?'일본어로 번역':'한국어로 번역';$('originalLabel').textContent=d==='ko'?'한국어 원문':'일본어 원문';$('translatedLabel').textContent=d==='ko'?'일본어 번역':'한국어 번역';}
+function stop(){listening=false;try{recognition&&recognition.stop()}catch(e){}$('micBtn').classList.remove('active');$('micBtn').textContent='🎙️ 눌러서 말하기'}
+function speak(text,lang){if(!('speechSynthesis'in window)){status('이 브라우저는 음성 재생을 지원하지 않습니다.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=Number($('speed').value);speechSynthesis.speak(u)}
+async function translate(text,from,to){const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl='+from+'&tl='+to+'&dt=t&q='+encodeURIComponent(text);const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!data[0])throw Error('empty translation');return data[0].map(x=>x[0]||'').join('')}
+async function process(text){if(busy)return;busy=true;lastOriginal=text;$('original').textContent=text;$('translated').textContent='번역 중…';status('번역하고 있습니다…');try{const result=await translate(text,direction,direction==='ko'?'ja':'ko');lastTranslation=result;$('translated').textContent=result;status('번역 완료');if($('auto').checked)speak(result,direction==='ko'?'ja-JP':'ko-KR')}catch(e){$('translated').textContent='번역에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';status('번역 연결 실패: 잠시 후 다시 시도해 주세요.')}finally{busy=false}}
+function start(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){status('이 Chrome 환경에서는 음성 인식이 지원되지 않습니다. Chrome 업데이트 후 다시 시도하거나 아래 여행 표현을 이용해 주세요.');return}if(!window.isSecureContext){status('보안 연결(HTTPS)에서 열어야 마이크를 사용할 수 있습니다.');return}try{recognition=new SR();recognition.lang=direction==='ko'?'ko-KR':'ja-JP';recognition.continuous=false;recognition.interimResults=true;let finalText='';recognition.onstart=()=>status('듣고 있습니다… 말씀을 마치면 번역합니다.');recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript}$('original').textContent=finalText||interim||'듣고 있습니다…'};recognition.onerror=e=>{stop();const messages={'not-allowed':'마이크 권한이 차단됐습니다. Chrome 사이트 설정에서 마이크를 허용해 주세요.','service-not-allowed':'음성 인식 서비스가 차단됐습니다.','network':'음성 인식 네트워크 오류입니다. 인터넷 연결을 확인해 주세요.','no-speech':'음성이 감지되지 않았습니다. 조용한 곳에서 다시 시도해 주세요.','audio-capture':'마이크를 찾을 수 없습니다. 휴대전화 마이크 설정을 확인해 주세요.'};status(messages[e.error]||('음성 인식 오류: '+e.error))};recognition.onend=()=>{const t=finalText.trim();stop();if(t)process(t);else if($('status').textContent.startsWith('듣고'))status('음성이 감지되지 않았습니다. 다시 눌러 주세요.')};listening=true;$('micBtn').classList.add('active');$('micBtn').textContent='⏹ 듣는 중 · 누르면 종료';recognition.start()}catch(e){stop();status('마이크 시작 실패. Chrome에서 페이지를 새로고침한 뒤 다시 시도해 주세요.')}}
+$('koBtn').onclick=()=>setDirection('ko');$('jaBtn').onclick=()=>setDirection('ja');$('micBtn').onclick=()=>listening?stop():start();
+$('speakBtn').onclick=()=>lastTranslation?speak(lastTranslation,direction==='ko'?'ja-JP':'ko-KR'):status('먼저 음성을 번역해 주세요.');
+$('copyBtn').onclick=async()=>{if(!lastTranslation)return status('복사할 번역문이 없습니다.');try{await navigator.clipboard.writeText(lastTranslation);status('번역문을 복사했습니다.')}catch(e){status('복사를 사용할 수 없습니다. 번역문을 길게 눌러 복사해 주세요.')}};
+$('clearBtn').onclick=()=>{lastTranslation='';lastOriginal='';$('original').textContent='아직 대화가 없습니다.';$('translated').textContent='번역 결과가 여기에 표시됩니다.';status('기록을 지웠습니다.')};
+phrases.forEach(([ko,ja])=>{const b=document.createElement('button');b.className='btn phrase';b.textContent=ko+'　／　'+ja;b.onclick=()=>{const original=direction==='ko'?ko:ja;const translated=direction==='ko'?ja:ko;lastOriginal=original;lastTranslation=translated;$('original').textContent=original;$('translated').textContent=translated;speak(translated,direction==='ko'?'ja-JP':'ko-KR')};$('phrases').append(b)});
+})();
+</script></body></html>
